@@ -1,0 +1,146 @@
+-- Ayy Lock Hub (LocalScript)
+-- Private use only - put this in StarterPlayerScripts
+
+--// Services
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+--// GUI Creation
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "AyyLockHub"
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 400, 0, 250)
+MainFrame.Position = UDim2.new(0.3, 0, 0.3, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.BorderSizePixel = 0
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+Title.Text = "Ayy Lock Hub"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 20
+
+-- Tabs (basic example)
+local Tabs = {"Main", "ESP", "Players", "Combat", "Settings"}
+local CurrentTab = "Main"
+
+-- You can later add frames for each tab (MainFrame:FindFirstChild("MainTabFrame"), etc.)
+-- For now, just placeholders:
+for i, tab in ipairs(Tabs) do
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size = UDim2.new(0, 70, 0, 25)
+    btn.Position = UDim2.new(0, (i-1)*75, 0, 35)
+    btn.Text = tab
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.TextColor3 = Color3.new(1,1,1)
+
+    btn.MouseButton1Click:Connect(function()
+        CurrentTab = tab
+        print("Switched to tab:", tab)
+    end)
+end
+
+--// Fly Feature (toggle with F)
+local flying = false
+local flyspeed = 100
+
+function Fly()
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+
+    local hrp = char.HumanoidRootPart
+    local bv = Instance.new("BodyVelocity")
+    bv.Velocity = Vector3.zero
+    bv.MaxForce = Vector3.new(400000, 400000, 400000)
+    bv.Parent = hrp
+
+    RunService.RenderStepped:Connect(function()
+        if flying then
+            local dir = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - Camera.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + Camera.CFrame.RightVector end
+            bv.Velocity = dir * flyspeed
+        else
+            bv.Velocity = Vector3.zero
+        end
+    end)
+end
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.F then
+        flying = not flying
+        if flying then
+            Fly()
+            print("Fly enabled")
+        else
+            print("Fly disabled")
+        end
+    end
+end)
+
+--// ESP Example (basic names above heads)
+function CreateESP(player)
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP"
+    billboard.Adornee = player.Character:WaitForChild("Head")
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.AlwaysOnTop = true
+
+    local name = Instance.new("TextLabel", billboard)
+    name.Size = UDim2.new(1,0,1,0)
+    name.BackgroundTransparency = 1
+    name.Text = player.Name
+    name.TextColor3 = Color3.new(1,0,0)
+    name.TextScaled = true
+
+    billboard.Parent = player.Character
+end
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        CreateESP(player)
+    end)
+end)
+
+--// Simple Lock-On (press E to lock nearest player)
+local lockedTarget = nil
+
+function GetNearestPlayer()
+    local closest, dist = nil, math.huge
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local pos = Camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+            local magnitude = (Vector2.new(pos.X,pos.Y) - UserInputService:GetMouseLocation()).Magnitude
+            if magnitude < dist then
+                closest = plr
+                dist = magnitude
+            end
+        end
+    end
+    return closest
+end
+
+UserInputService.InputBegan:Connect(function(input,gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.E then
+        lockedTarget = GetNearestPlayer()
+        if lockedTarget then
+            print("Locked on:", lockedTarget.Name)
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if lockedTarget and lockedTarget.Character and lockedTarget.Character:FindFirstChild("HumanoidRootPart") then
+        Camera.CFrame = CFrame.new(Camera.CFrame.Position, lockedTarget.Character.HumanoidRootPart.Position)
+    end
+end)
